@@ -1,0 +1,65 @@
+name: Publish KURO Native 4 beta to KURO Updater
+on:
+  push:
+    branches: [feature/kuro-native-v4]
+    paths:
+      - 'native/release/PUBLISH_v4_0_beta1.txt'
+permissions:
+  contents: write
+jobs:
+  verify-build-publish:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Build Windows Native Host
+        run: dotnet publish native/host/Kuro.NativeHost.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o native/dist/NativeHost
+      - name: Validate Native code and PowerShell 5.1
+        shell: pwsh
+        run: |
+          python native/tests/test_wiring.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -ExecutionPolicy Bypass -File native/tests/test_registry.ps1
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          dotnet run --project native/tests/NativeSearchTests.csproj -c Release
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $tokens=$null
+          $parseErrors=$null
+          [void][System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path native/release/Install-Visual.ps1).Path,[ref]$tokens,[ref]$parseErrors)
+          if ($parseErrors.Count -ne 0) { throw 'Native Updater entrypoint has PowerShell syntax errors' }
+      - name: Assemble Native payload
+        shell: pwsh
+        run: |
+          New-Item native/dist/Rainmeter -ItemType Directory -Force | Out-Null
+          Copy-Item native/rainmeter/*.lua native/dist/Rainmeter/
+          Copy-Item native/rainmeter/StudioMeasures.inc native/dist/Rainmeter/
+          Copy-Item native/installer/*.ps1,native/installer/*.cmd native/dist/
+          Copy-Item native/README.md native/dist/
+      - name: Download pinned Studio baseline for KURO Updater compatibility markers
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          New-Item native/release/base -ItemType Directory -Force | Out-Null
+          gh release download v3.1.4 --repo tnphongdayy/KURO-Lyrics --pattern "KURO_Studio_3_1_4_SyncLayoutFix.zip" --dir native/release/base
+          if ($LASTEXITCODE -ne 0) { throw 'Could not retrieve baseline Studio v3.1.4' }
+      - name: Package and verify using KURO Updater 1.0 contract
+        shell: pwsh
+        run: |
+          python native/release/build_updater_package.py native/dist native/release/base/KURO_Studio_3_1_4_SyncLayoutFix.zip KURO_Native_v4_0_beta1_Updater.zip
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Get-FileHash KURO_Native_v4_0_beta1_Updater.zip -Algorithm SHA256 | Format-List
+      - name: Publish GitHub Release used by KURO Updater
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $tag='v4.0.0-beta.1'
+          gh release view $tag --repo tnphongdayy/KURO-Lyrics *> $null
+          if ($LASTEXITCODE -eq 0) { throw "Refusing to overwrite an existing release: $tag" }
+          gh release create $tag KURO_Native_v4_0_beta1_Updater.zip --repo tnphongdayy/KURO-Lyrics --target feature/kuro-native-v4 --title "KURO Native v4.0.0 Beta 1 - Lyrics Search & Layout" --notes-file native/release/RELEASE_NOTES_v4.0.0-beta.1.md --latest
+          if ($LASTEXITCODE -ne 0) { throw 'Failed to publish beta Release' }
+          gh release view $tag --repo tnphongdayy/KURO-Lyrics --json tagName,assets,url | ConvertFrom-Json | Format-List
