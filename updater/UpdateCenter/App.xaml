@@ -13,21 +13,25 @@
       <Setter Property="Foreground" Value="#F5F5F5"/>
     </Style>
     <Style TargetType="Button" x:Key="AccentButton">
-      <Setter Property="Foreground" Value="#1E1E1E"/>
+      <Setter Property="Foreground" Value="#191919"/>
       <Setter Property="FontFamily" Value="Segoe UI"/>
       <Setter Property="FontSize" Value="14"/>
       <Setter Property="FontWeight" Value="SemiBold"/>
       <Setter Property="Cursor" Value="Hand"/>
-      <Setter Property="Background" Value="#EEEEEE"/>
+      <Setter Property="Background" Value="#F2F2F2"/>
       <Setter Property="Padding" Value="22,12"/>
-      <Setter Property="Height" Value="48"/>
+      <Setter Property="Height" Value="42"/>
       <Setter Property="Template">
         <Setter.Value>
           <ControlTemplate TargetType="Button">
-            <Border x:Name="chrome" Background="{TemplateBinding Background}" BorderBrush="#404040" BorderThickness="0.7" CornerRadius="13" Padding="{TemplateBinding Padding}">
-              <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            <Border x:Name="chrome" Background="{TemplateBinding Background}" BorderBrush="#404040" BorderThickness="0.7" CornerRadius="9" Padding="{TemplateBinding Padding}">
+              <TextBlock x:Name="ButtonLabel" Text="{TemplateBinding Content}" Foreground="{TemplateBinding Foreground}"
+                 FontFamily="{TemplateBinding FontFamily}" FontSize="{TemplateBinding FontSize}"
+                 FontWeight="{TemplateBinding FontWeight}" HorizontalAlignment="Center" VerticalAlignment="Center"
+                 TextTrimming="CharacterEllipsis"/>
             </Border>
             <ControlTemplate.Triggers>
+              <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="chrome" Property="BorderBrush" Value="#BEBEBE"/></Trigger>
               <Trigger Property="IsMouseOver" Value="True">
                 <Setter TargetName="chrome" Property="Opacity" Value="0.87"/>
               </Trigger>
@@ -35,7 +39,7 @@
                 <Setter TargetName="chrome" Property="Opacity" Value="0.72"/>
               </Trigger>
               <Trigger Property="IsEnabled" Value="False">
-                <Setter TargetName="chrome" Property="Opacity" Value="0.35"/>
+                <Setter TargetName="chrome" Property="Opacity" Value="0.40"/>
               </Trigger>
             </ControlTemplate.Triggers>
           </ControlTemplate>
@@ -44,12 +48,33 @@
     </Style>
     <Style TargetType="Button" x:Key="GhostButton" BasedOn="{StaticResource AccentButton}">
       <Setter Property="Foreground" Value="#EBEBEB"/>
-      <Setter Property="Background" Value="#292929"/>
+      <Setter Property="Background" Value="#252525"/>
     </Style>
     <Style TargetType="Button" x:Key="QuietButton" BasedOn="{StaticResource GhostButton}">
       <Setter Property="FontSize" Value="12"/>
       <Setter Property="Height" Value="36"/>
       <Setter Property="Padding" Value="15,8"/>
+    </Style>
+    <Style x:Key="TrackArea" TargetType="RepeatButton">
+      <Setter Property="Focusable" Value="False"/>
+      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="RepeatButton"><Border Background="Transparent"/></ControlTemplate></Setter.Value></Setter>
+    </Style>
+    <Style TargetType="ScrollBar">
+      <Setter Property="Width" Value="8"/>
+      <Setter Property="Background" Value="#202020"/>
+      <Setter Property="Template"><Setter.Value>
+        <ControlTemplate TargetType="ScrollBar">
+          <Border Background="{TemplateBinding Background}" CornerRadius="4" Padding="1">
+            <Track x:Name="PART_Track" IsDirectionReversed="True">
+              <Track.DecreaseRepeatButton><RepeatButton Command="{x:Static ScrollBar.PageUpCommand}" Style="{StaticResource TrackArea}"/></Track.DecreaseRepeatButton>
+              <Track.Thumb><Thumb>
+                <Thumb.Template><ControlTemplate TargetType="Thumb"><Border Background="#666666" CornerRadius="3"/></ControlTemplate></Thumb.Template>
+              </Thumb></Track.Thumb>
+              <Track.IncreaseRepeatButton><RepeatButton Command="{x:Static ScrollBar.PageDownCommand}" Style="{StaticResource TrackArea}"/></Track.IncreaseRepeatButton>
+            </Track>
+          </Border>
+        </ControlTemplate>
+      </Setter.Value></Setter>
     </Style>
     <Style TargetType="ProgressBar" x:Key="ModernProgress">
       <Setter Property="Height" Value="8"/>

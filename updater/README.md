@@ -1,4 +1,4 @@
-# KURO Update Center 2.1.0 — Monochrome Blossom
+# KURO Update Center 2.2.0 — Sakura Zen
 
 Ứng dụng cập nhật KURO dành cho Windows 10/11 (x64). **Một file `KURO_UpdateCenter.exe` cố định** thay thế Updater CMD cũ. UI WPF tối giản đen–trắng, logo KURO chữ 黒 và cánh hoa đào; không cần cài .NET Runtime riêng.
 
@@ -49,3 +49,11 @@ Phát hành: upload asset duy nhất `KURO_UpdateCenter.exe` **cùng với** ZIP
 - Logo được dựng vector theo biểu tượng chủ dự án cung cấp; icon Windows đồng bộ.
 - 22 cánh hoa đào vector, khoảng 29 FPS, không giải mã GIF/video; tạm dừng khi cửa sổ thu nhỏ hoặc ẩn. Tắt chuyển động qua **Hoa đào chuyển động**; tôn trọng thiết lập giảm chuyển động Windows.
 - Thanh tiến độ chuyển động theo số liệu thật, có ánh sáng lướt khi hoạt động. Giữ nguyên bản vá 93% của Update Center 2.0.1 và không thay ZIP KURO Native.
+
+## Giao diện 2.2.0 — Sakura Zen
+
+- Compact, high-contrast monochrome layout with the self-update action always visible in the sidebar, no full-page scroll.
+- Retained DrawingVisual artwork in its own dedicated viewport: 15 grayscale petals, visible drifting, tumbling and a subtle logo motion. Target 60 FPS, actual performance depends on the computer.
+- Windows animation preference is the initial default; explicit user choice is honored and saved. Motion pauses while minimized and decorative petals are hidden when turned off.
+- Windows smoke tests verify primary button contrast and live animation frame advancement and stopping.
+- Installer, cache, checksum and rollback logic from 2.0.1 remain unchanged.

@@ -6,6 +6,7 @@ using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Interop;
 using System.Windows.Media.Animation;
+using System.Windows.Media;
 using System.Windows.Controls.Primitives;
 
 namespace Kuro.UpdateCenter;
@@ -22,10 +23,10 @@ public partial class MainWindow : Window
     private static extern int DwmSetWindowAttribute(IntPtr handle, int attribute,
         ref int value, int size);
 
-    public MainWindow()
+    public MainWindow(bool autoCheck = true)
     {
         InitializeComponent();
-        MotionToggle.IsChecked = ReadMotionPreference() && SystemParameters.ClientAreaAnimation;
+        MotionToggle.IsChecked = ReadMotionPreference();
         Loaded += (_, _) => { ApplyMotion(); RevealWindow(); };
         StateChanged += (_, _) => ApplyMotion();
         IsVisibleChanged += (_, _) => ApplyMotion();
@@ -41,18 +42,20 @@ public partial class MainWindow : Window
             catch { }
         };
         RefreshInstalled();
-        Loaded += async (_, _) => await CheckAsync(auto: true);
+        if (autoCheck) Loaded += async (_, _) => await CheckAsync(auto: true);
         Closing += OnClosing;
     }
 
     private bool MotionAllowed => MotionToggle.IsChecked == true &&
-        SystemParameters.ClientAreaAnimation && IsVisible && WindowState != WindowState.Minimized;
+        IsVisible && WindowState != WindowState.Minimized;
     private static string MotionPreferencePath => Path.Combine(UpdateCore.AppFolder, "motion.txt");
 
     private static bool ReadMotionPreference()
     {
-        try { return !File.Exists(MotionPreferencePath) || File.ReadAllText(MotionPreferencePath).Trim() != "0"; }
-        catch { return true; }
+        try { return File.Exists(MotionPreferencePath)
+                ? File.ReadAllText(MotionPreferencePath).Trim() != "0"
+                : SystemParameters.ClientAreaAnimation; }
+        catch { return SystemParameters.ClientAreaAnimation; }
     }
 
     private void MotionToggle_Click(object sender, RoutedEventArgs e)
@@ -71,9 +74,15 @@ public partial class MainWindow : Window
         if (Petals is null || LogoRings is null || MotionToggle is null) return;
         var active = MotionAllowed;
         Petals.SetMotion(active);
+        if (MotionStatusText is not null) MotionStatusText.Text = active ? "Đang chuyển động" : MotionToggle.IsChecked == true ? "Tạm dừng" : "Đã tắt";
         DownloadProgressBar.Tag = active && _busy ? "Busy" : null;
         LogoRings.BeginAnimation(OpacityProperty, null);
         LogoRings.Opacity = 1;
+        var rotation = new RotateTransform(0);
+        LogoRings.RenderTransform = rotation;
+        if (active) rotation.BeginAnimation(RotateTransform.AngleProperty,
+            new DoubleAnimation(-4, 4, new Duration(TimeSpan.FromSeconds(3.5)))
+            { AutoReverse = true, RepeatBehavior = RepeatBehavior.Forever, EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut } });
         if (active)
             LogoRings.BeginAnimation(OpacityProperty, new DoubleAnimation(0.74, 1.0,
                 new Duration(TimeSpan.FromSeconds(2.8)))
@@ -126,10 +135,10 @@ public partial class MainWindow : Window
             Dispatcher.BeginInvoke(() => OnLog(message));
             return;
         }
-        FooterText.Text = message.Length > 130 ? message[..127] + "…" : message;
+        FooterText.Text = message;
         if (_installCritical && _busy)
         {
-            TransferText.Text = message.Length > 115 ? message[..112] + "…" : message;
+            TransferText.Text = message;
         }
     }
 
@@ -144,7 +153,7 @@ public partial class MainWindow : Window
         {
             var same = string.Equals(_core.State.InstalledVersion, _latest.Tag,
                 StringComparison.OrdinalIgnoreCase);
-            InstallButton.Content = same ? "↻  Cài lại bản này" : "↓  Tải và cập nhật";
+            InstallButton.Content = same ? "↻  Cài lại" : "↓  Tải và cập nhật";
         }
     }
 
