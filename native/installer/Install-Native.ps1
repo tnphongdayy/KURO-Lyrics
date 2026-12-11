@@ -5,6 +5,7 @@ param([string]$SkinPath = '')
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version 2.0
 . (Join-Path $PSScriptRoot 'NativeRegistry.ps1')
+. (Join-Path $PSScriptRoot 'NativeProcess.ps1')
 $source = $PSScriptRoot
 $sourceHost = Join-Path $source 'NativeHost\Kuro.NativeHost.exe'
 $sourceRainmeter = Join-Path $source 'Rainmeter'
@@ -123,20 +124,43 @@ try {
         $manifest = @{ skin=$skin; backup=$backup; oldRun=$oldRun; version='4.0.0-beta' } | ConvertTo-Json -Depth 4
         [IO.File]::WriteAllText($statePath, $manifest, (New-Object Text.UTF8Encoding($true)))
     }
-    $running = @(Get-CimInstance Win32_Process -Filter "Name = 'Kuro.NativeHost.exe'" -ErrorAction SilentlyContinue | Where-Object {
-        $_.ExecutablePath -and $_.ExecutablePath.StartsWith($install,[StringComparison]::OrdinalIgnoreCase)
-    })
-    foreach ($process in $running) { Stop-Process -Id $process.ProcessId -Force -ErrorAction SilentlyContinue }
-    Copy-Item -LiteralPath $sourceHost -Destination (Join-Path $install 'Kuro.NativeHost.exe') -Force
+    # Stage the downloaded executable first, minimizing time without lyrics.
+    $exe = Join-Path $install 'Kuro.NativeHost.exe'
+    $stagedExe = Join-Path $install ('Kuro.NativeHost.' + [guid]::NewGuid().ToString('N') + '.new')
+    $previousExe = Join-Path $install 'Kuro.NativeHost.exe.previous'
+    Copy-Item -LiteralPath $sourceHost -Destination $stagedExe -Force -ErrorAction Stop
+    try {
+        Stop-KuroNativeProcess -TargetExe $exe -TimeoutSeconds 12
+        $replaced = $false
+        for ($tryReplace=0; $tryReplace -lt 6; $tryReplace++) {
+            try {
+                if ([IO.File]::Exists($exe)) {
+                    [IO.File]::Replace($stagedExe,$exe,$previousExe)
+                } else {
+                    [IO.File]::Move($stagedExe,$exe)
+                }
+                $replaced=$true
+                break
+            } catch [IO.IOException] {
+                if ($tryReplace -eq 5) { throw }
+                Start-Sleep -Milliseconds 400
+            }
+        }
+        if (!$replaced) { throw 'Could not replace KURO Native Host after retries.' }
+    } finally {
+        if (Test-Path -LiteralPath $stagedExe) {
+            Remove-Item -LiteralPath $stagedExe -Force -ErrorAction SilentlyContinue
+        }
+    }
     foreach ($module in @('Engine.lua','Player.lua','Studio.lua','StudioMeasures.inc','NativeAdapter.lua')) {
         Copy-Item -LiteralPath (Join-Path $sourceRainmeter $module) -Destination (Join-Path $resources $module) -Force
     }
     Set-MediaProvider (Join-Path $skin 'Pure.ini')
     Set-MediaProvider (Join-Path $skin 'Player\Player.ini')
     Set-LyricsMenuLabel (Join-Path $skin 'Settings\Menu.ini')
-    $exe = Join-Path $install 'Kuro.NativeHost.exe'
     Set-ItemProperty -LiteralPath $key -Name 'KURO-Native' -Value ('"' + $exe + '"')
     Start-Process -FilePath $exe -WorkingDirectory $install -WindowStyle Hidden
+    if (Test-Path -LiteralPath $previousExe) { Remove-Item -LiteralPath $previousExe -Force -ErrorAction SilentlyContinue }
     Write-Host (('XONG: KURO Native v4 beta ' + $(if ($alreadyInstalled) {'upgrade'} else {'installed'}) + '. Skin: ') + $skin) -ForegroundColor Green
     Write-Host 'Mo Spotify goc va Rainmeter, sau do Refresh Pure.ini va Player.ini.'
     Write-Host 'Khong can Spicetify. Neu loi, dung RESTORE_NATIVE.cmd de quay ve ban cu.'
