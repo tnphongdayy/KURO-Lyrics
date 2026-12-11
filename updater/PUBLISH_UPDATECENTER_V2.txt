@@ -1,0 +1,1 @@
+Publish KURO Update Center 2.0 single-file Windows EXE to the current official KURO Native v4.0.0-beta.2 GitHub Release only after unit tests, WPF build and EXE startup smoke tests succeed. Authorized by repository owner.
