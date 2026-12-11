@@ -75,6 +75,30 @@ try
         var sha=UpdateCore.Sha256Async(zip).GetAwaiter().GetResult();
         if (sha.Length != 64) throw new Exception("SHA256");
     });
+    Check("Native-style nested PowerShell installer under GUI host", () =>
+    {
+        var scripts=Path.Combine(folder,"native-stub");
+        Directory.CreateDirectory(scripts);
+        var ps=Path.Combine(scripts,"NativeStub.ps1");
+        var wrapper=Path.Combine(scripts,"Install-Visual.ps1");
+        File.WriteAllText(ps,"Write-Host 'KURO Native stub successful'; exit 0",
+            new UTF8Encoding(true));
+        File.WriteAllText(wrapper, @"
+param([string]$Action='Apply')
+$psExe=Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
+$child=Join-Path $PSScriptRoot 'NativeStub.ps1'
+$arg='-NoProfile -ExecutionPolicy RemoteSigned -File ""' + $child + '""'
+$p=Start-Process -FilePath $psExe -ArgumentList $arg -NoNewWindow -Wait -PassThru
+exit [int]$p.ExitCode
+",new UTF8Encoding(true));
+        using var core=new UpdateCore();
+        var method=typeof(UpdateCore).GetMethod("RunPowerShellAsync",
+            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+        if(method is null) throw new Exception("Missing native installer launcher");
+        var task=(Task<int>)method.Invoke(core,new object[]{""+wrapper,"Apply"})!;
+        if(!task.Wait(TimeSpan.FromSeconds(30))) throw new Exception("PowerShell child timeout");
+        if(task.Result!=0) throw new Exception("PowerShell child exit="+task.Result);
+    });
     Check("Tampered manifest refused", () =>
     {
         var file=Path.Combine(folder,"valid","KURO_Test","payload","file8.txt");
