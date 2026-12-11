@@ -46,6 +46,15 @@ function Native.New(profile)
   if name=='Duration' then return (s.durationMs or 0)/1000 end
   return 0
  end
+ function self:RefreshLyrics()
+  if not self.snapshot or not valid(self.snapshot.title) then return false end
+  local commandPath=basedir..'\\KURO-Lyrics\\native-command.txt'
+  local f=io.open(commandPath,'wb')
+  if not f then return false end
+  local ok=pcall(function() f:write('RefreshLyrics') end)
+  f:close()
+  return ok
+ end
  function self:Snapshot() return self.snapshot end
  return self
 end
