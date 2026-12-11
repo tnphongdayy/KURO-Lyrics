@@ -2,7 +2,7 @@
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version 2.0
 . (Join-Path $PSScriptRoot '..\installer\NativeRegistry.ps1')
-$path = Join-Path 'HKCU:\Software\KURO-Lyrics-Tests' ([guid]::NewGuid().ToString('N'))
+$path = Join-Path 'HKCU:\Software' ('KURO-Lyrics-NativeTest-' + [guid]::NewGuid().ToString('N'))
 $name = 'KURO-Native'
 try {
     if ($null -ne (Get-KuroAutorunValue -KeyPath $path -ValueName $name)) {
