@@ -11,7 +11,7 @@ import sys
 import zipfile
 
 EXPECTED_STUDIO_SHA = "580e1f17dcda75b11d92c86a426def297011786c611996fd47c724395ab8332a"
-PACKAGE_PREFIX = "KURO_Native_v4_0_beta1/"
+PACKAGE_PREFIX = None  # Determined from the release ZIP filename
 STUDIO_PREFIX = "KURO_Studio_3_1/"
 
 REQUIRED = (
@@ -19,6 +19,7 @@ REQUIRED = (
     "Install-Native.ps1",
     "Restore-Native.ps1",
     "NativeRegistry.ps1",
+    "NativeProcess.ps1",
     "NativeHost/Kuro.NativeHost.exe",
     "Rainmeter/Engine.lua",
     "Rainmeter/NativeAdapter.lua",
@@ -38,6 +39,9 @@ def make_package(dist: pathlib.Path, stable: pathlib.Path, output: pathlib.Path)
     if sha256(stable.read_bytes()) != EXPECTED_STUDIO_SHA:
         raise RuntimeError("Unverified Studio v3.1.4 baseline. Refusing to publish.")
 
+    prefix = output.stem.removesuffix("_Updater") + "/"
+    if not prefix.startswith("KURO_Native_v4_") or not prefix.endswith("/"):
+        raise RuntimeError("Unexpected KURO Native release filename")
     payload: dict[str, bytes] = {}
     for path in sorted(dist.rglob("*")):
         if not path.is_file() or path.suffix.lower() in {".pdb", ".tmp", ".log"}:
@@ -75,17 +79,17 @@ def make_package(dist: pathlib.Path, stable: pathlib.Path, output: pathlib.Path)
     output.parent.mkdir(parents=True, exist_ok=True)
     with zipfile.ZipFile(output, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z:
         for name, content in sorted(payload.items()):
-            info = zipfile.ZipInfo(PACKAGE_PREFIX + name, date_time=(2026, 12, 11, 14, 0, 0))
+            info = zipfile.ZipInfo(prefix + name, date_time=(2026, 12, 11, 14, 0, 0))
             info.compress_type = zipfile.ZIP_DEFLATED
             info.external_attr = 0o644 << 16
             z.writestr(info, content, compress_type=zipfile.ZIP_DEFLATED, compresslevel=9)
 
     with zipfile.ZipFile(output) as z:
         names = z.namelist()
-        if len(names) != len(payload) or any(not x.startswith(PACKAGE_PREFIX) for x in names):
+        if len(names) != len(payload) or any(not x.startswith(prefix) for x in names):
             raise RuntimeError("ZIP entry validation failed")
         for name, content in payload.items():
-            if z.read(PACKAGE_PREFIX + name) != content:
+            if z.read(prefix + name) != content:
                 raise RuntimeError("ZIP round-trip mismatch: " + name)
         unpacked = sum(x.file_size for x in z.infolist())
         if unpacked > 128 * 1024 * 1024 or len(names) > 550:
