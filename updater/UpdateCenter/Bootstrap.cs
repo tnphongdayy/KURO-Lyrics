@@ -1,6 +1,5 @@
 using System.Diagnostics;
 using System.IO;
-using System.Security.Cryptography;
 using System.Text;
 
 namespace Kuro.UpdateCenter;
@@ -28,16 +27,10 @@ public static class Bootstrap
         {
             // Install once to a durable location. Every update to KURO itself uses
             // this same permanent shortcut; no new updater file is required.
-            var copy = true;
-            if (File.Exists(InstalledExe))
-            {
-                using var currentFile = File.OpenRead(InstalledExe);
-                using var incomingFile = File.OpenRead(running);
-                var oldHash = SHA256.HashData(currentFile);
-                var newHash = SHA256.HashData(incomingFile);
-                copy = !oldHash.SequenceEqual(newHash);
-            }
-            if (copy) File.Copy(running, InstalledExe, true);
+            // Do not let an old EXE in Downloads overwrite a newer installed
+            // updater. Once installed, upgrades happen only through verified
+            // GitHub Release assets via ReplaceSelfAfterExit.
+            if (!File.Exists(InstalledExe)) File.Copy(running, InstalledExe);
             CreateDesktopShortcut();
             Process.Start(new ProcessStartInfo
             {
