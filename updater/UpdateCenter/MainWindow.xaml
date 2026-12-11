@@ -33,7 +33,7 @@
             </Grid>
           </Border>
           <TextBlock Text="KURO" FontSize="31" FontWeight="Bold" Margin="0,16,0,0"
-                     CharacterSpacing="160"/>
+/>
           <TextBlock Text="UPDATE CENTER" Foreground="#AAA3B8" FontSize="11"
                      FontWeight="SemiBold" Margin="1,2,0,0"/>
           <TextBlock Text="Âm nhạc của bạn." Foreground="#777182" FontSize="12" Margin="1,15,0,0"/>
