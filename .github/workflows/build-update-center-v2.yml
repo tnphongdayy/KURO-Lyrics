@@ -1,0 +1,45 @@
+name: KURO Update Center v2 (Windows)
+on:
+  push:
+    branches: [feature/kuro-update-center-v2]
+    paths:
+      - 'updater/**'
+      - '.github/workflows/build-update-center-v2.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build-test:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Test updater ZIP, manifest, and SHA-256 security
+        run: dotnet run --project updater/tests/KURO.UpdateCenter.Checks.csproj -c Release
+      - name: Publish self-contained single-file WPF executable
+        run: dotnet publish updater/UpdateCenter/KURO.UpdateCenter.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -o updater/dist
+      - name: Verify publish output
+        shell: pwsh
+        run: |
+          $exe = Join-Path $PWD 'updater/dist/KURO_UpdateCenter.exe'
+          if (!(Test-Path -LiteralPath $exe)) { throw 'Missing KURO_UpdateCenter.exe' }
+          $size = (Get-Item -LiteralPath $exe).Length
+          if ($size -lt 5000000 -or $size -gt 200000000) { throw "Unexpected single EXE size: $size" }
+          $sha=(Get-FileHash $exe -Algorithm SHA256).Hash
+          Write-Host "Single-file KURO Update Center, size=$size, SHA256=$sha"
+      - name: Smoke-test the published WPF executable
+        shell: pwsh
+        run: |
+          $exe=(Resolve-Path 'updater/dist/KURO_UpdateCenter.exe').Path
+          $p=Start-Process -FilePath $exe -ArgumentList '--self-test' -PassThru -Wait -WindowStyle Hidden
+          if ($p.ExitCode -ne 0) { throw "KURO GUI startup self-test failed with code $($p.ExitCode)" }
+          Write-Host 'PASS: standalone KURO Update Center executable starts with .NET and WPF resources.'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: KURO_UpdateCenter_v2_Windows
+          path: updater/dist/KURO_UpdateCenter.exe
+          if-no-files-found: error
+          retention-days: 30
