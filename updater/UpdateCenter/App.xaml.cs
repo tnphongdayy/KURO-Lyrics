@@ -10,6 +10,17 @@ public partial class App : Application
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+        if (e.Args.Contains("--self-test", StringComparer.OrdinalIgnoreCase))
+        {
+            try
+            {
+                using var core = new UpdateCore();
+                if (string.IsNullOrWhiteSpace(core.State.Repo)) throw new InvalidOperationException("Missing repository.");
+                Shutdown(0);
+            }
+            catch { Shutdown(1); }
+            return;
+        }
         try
         {
             if (Bootstrap.CopyAndLaunchStable(e.Args))
