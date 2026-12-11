@@ -1,0 +1,1 @@
+Approved locked-executable hotfix for KURO Updater: release v4.0.0-beta.2 only after Windows PowerShell lock regression and SHA-256 verification pass. Published on user's request after beta1 installation encountered the file-in-use error.
