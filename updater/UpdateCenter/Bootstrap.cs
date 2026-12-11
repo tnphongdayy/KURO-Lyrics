@@ -77,7 +77,7 @@ public static class Bootstrap
         var target = InstalledExe;
         var pid = Environment.ProcessId;
         var scriptPath = Path.Combine(Path.GetTempPath(), "kuro-updater-" + Guid.NewGuid().ToString("N") + ".ps1");
-        var script = String.raw`param([int]$ParentPid,[string]$Source,[string]$Target)
+        var script = @"param([int]$ParentPid,[string]$Source,[string]$Target)
 $ErrorActionPreference='Stop'
 try {
   try { Wait-Process -Id $ParentPid -Timeout 45 -ErrorAction Stop } catch {}
@@ -96,7 +96,7 @@ try {
 } finally {
   Remove-Item -LiteralPath $PSCommandPath -Force -ErrorAction SilentlyContinue
 }
-`;
+";
         File.WriteAllText(scriptPath, script, new UTF8Encoding(true));
         var ps = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows),
             "System32", "WindowsPowerShell", "v1.0", "powershell.exe");
