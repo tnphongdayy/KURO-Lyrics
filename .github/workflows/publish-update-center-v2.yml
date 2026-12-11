@@ -1,0 +1,39 @@
+name: Publish KURO Update Center v2 to GitHub Release
+on:
+  push:
+    branches: [feature/kuro-update-center-v2]
+    paths:
+      - 'updater/PUBLISH_UPDATECENTER_V2.txt'
+permissions:
+  contents: write
+jobs:
+  verify-and-publish:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Test ZIP path protection, manifest and checksum
+        run: dotnet run --project updater/tests/KURO.UpdateCenter.Checks.csproj -c Release
+      - name: Publish standalone Windows WPF updater
+        run: dotnet publish updater/UpdateCenter/KURO.UpdateCenter.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -o updater/dist
+      - name: Smoke-test standalone updater on Windows
+        shell: pwsh
+        run: |
+          $exe=(Resolve-Path 'updater/dist/KURO_UpdateCenter.exe').Path
+          $p=Start-Process -FilePath $exe -ArgumentList '--self-test' -PassThru -Wait -WindowStyle Hidden
+          if ($p.ExitCode -ne 0) { throw "EXE smoke-test failed: $($p.ExitCode)" }
+          $hash=(Get-FileHash $exe -Algorithm SHA256).Hash
+          Write-Host "KURO_UpdateCenter.exe SHA-256: $hash"
+      - name: Attach the permanent updater EXE to KURO Native latest release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release view v4.0.0-beta.2 --repo tnphongdayy/KURO-Lyrics --json tagName | Out-Null
+          if ($LASTEXITCODE -ne 0) { throw 'Expected current KURO release missing' }
+          gh release upload v4.0.0-beta.2 updater/dist/KURO_UpdateCenter.exe --repo tnphongdayy/KURO-Lyrics --clobber
+          if ($LASTEXITCODE -ne 0) { throw 'Failed to publish updater EXE' }
+          gh release view v4.0.0-beta.2 --repo tnphongdayy/KURO-Lyrics --json tagName,assets,url | ConvertFrom-Json | Format-List
