@@ -20,6 +20,17 @@
 
 **Cảnh báo:** Đây là bản thử nghiệm và chưa được kiểm thử thực tế trên laptop người dùng. Không tự cài qua KURO Updater chính thức, không gỡ Bridge cũ, không phát hành stable nếu chưa chạy thử Spotify/Rainmeter/Windows. 
 
+## Beta patch: lyrics nhận diện & tùy chỉnh (December 2026)
+
+- **Metadata:** LRCLIB search includes the song title without parenthesized `feat.` and checks album + recording duration. This helps releases credited to a TV show (e.g. ANH TRAI SAY HI) when the lyrics are credited to individual performers.
+- **No invented synchronization:** a candidate from another recording is rejected when its duration differs by more than 9 seconds; differing artist and album need a very close recording length. This prevents karaoke shifting to another edit.
+- **Nhấp để tìm lại** sends `RefreshLyrics` to Native Host and bypasses the cached `NOT_FOUND` result.
+- **Lyrics sizing:** in detached mode, width now follows the independent `Width` setting, not player scale. In the existing KURO menu, open **Lời nhạc** (formerly **Chuyển động**) and adjust **Cỡ chữ** (try 19–21 pt) and **Chiều rộng** (try 560–680 px), then **Áp dụng**. Other options include line spacing and transition time.
+- **Upgrading this beta:** the updated `INSTALL_NATIVE.cmd` supports re-installing over the previous v4 beta while preserving its original backup. `RESTORE_NATIVE.cmd` still restores the pre-Native skin.
+- **Limit:** LRCLIB may truly lack synchronized lyrics for a song or recording. Spotify's own licensed lyrics are not available from the official Web API. When lyrics remain unavailable, use a properly sourced local LRC file.
+
+These changes are experimental; test on Windows and keep the stable Studio v3.1.4 release untouched.
+
 ## Giới hạn còn lại
 
 - Một số bài có lời trên ứng dụng Spotify nhưng không có trên LRCLIB => KURO Native hiện `NOT_FOUND`, không thể lấy trực tiếp lời Spotify.
