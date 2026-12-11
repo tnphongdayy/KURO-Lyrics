@@ -33,6 +33,7 @@ internal sealed class NativeLoop
     private readonly SnapshotStore _store;
     private readonly LyricsClient _lyrics;
     private string _currentKey = "";
+    private bool _refreshLyrics;
     private LyricsResult _result = new() { Status = "WAITING" };
     private Task<LyricsResult>? _pending;
     private CancellationTokenSource? _pendingCancellation;
@@ -61,6 +62,7 @@ internal sealed class NativeLoop
                 case "PlayPause": await session.TryTogglePlayPauseAsync(); break;
                 case "Next": await session.TrySkipNextAsync(); break;
                 case "Previous": await session.TrySkipPreviousAsync(); break;
+                case "RefreshLyrics": _refreshLyrics = true; break;
                 case "Seek":
                     if (command.Value.argument is >= 0 and <= 100)
                     {
@@ -141,8 +143,10 @@ internal sealed class NativeLoop
                 if (durationMs > 0) positionMs = Math.Min(positionMs, durationMs);
 
                 var key = _artist + "\u001f" + _title + "\u001f" + durationMs.ToString();
-                if (key != _currentKey)
+                if (key != _currentKey || _refreshLyrics)
                 {
+                    bool forceRefresh = _refreshLyrics;
+                    _refreshLyrics = false;
                     _pendingCancellation?.Cancel();
                     _pendingCancellation?.Dispose();
                     _pendingCancellation = new CancellationTokenSource();
@@ -150,7 +154,7 @@ internal sealed class NativeLoop
                     _result = new LyricsResult { Status = "LOADING" };
                     _coverPath = await ReadCoverAsync(_props);
                     if (!string.IsNullOrWhiteSpace(_title) && !string.IsNullOrWhiteSpace(_artist))
-                        _pending = _lyrics.GetAsync(_title, _artist, _album, durationMs, _pendingCancellation.Token);
+                        _pending = _lyrics.GetAsync(_title, _artist, _album, durationMs, _pendingCancellation.Token, forceRefresh);
                     else _pending = null;
                 }
 
