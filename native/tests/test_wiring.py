@@ -42,6 +42,9 @@ class NativeWiring(unittest.TestCase):
         self.assertIn('config.native',studio)
         native_measures=(ROOT/'rainmeter/StudioMeasures.inc').read_text(encoding='utf-16')
         self.assertNotIn('Plugin=WebNowPlaying',native_measures)
+    def test_ci_artifact_includes_native_measures(self):
+        workflow=(ROOT/'.github/workflows/native-v4-beta.yml').read_text(encoding='utf-8')
+        self.assertIn('Copy-Item native/rainmeter/StudioMeasures.inc native/dist/Rainmeter/', workflow)
     def test_installer_is_reversible_and_no_admin(self):
         install=(ROOT/'installer/Install-Native.ps1').read_text(encoding='utf-8')
         restore=(ROOT/'installer/Restore-Native.ps1').read_text(encoding='utf-8')
