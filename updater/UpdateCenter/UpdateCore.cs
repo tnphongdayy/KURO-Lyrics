@@ -454,36 +454,99 @@ public sealed class UpdateCore : IDisposable
     private async Task<int> RunPowerShellAsync(string installer, string action)
     {
         if (!File.Exists(installer)) throw new FileNotFoundException("Thiếu bộ cài được xác minh", installer);
+        var root = Path.GetDirectoryName(installer)!;
+        // The legacy Native wrapper uses Start-Process -Wait, which can wait
+        // for the long-lived NativeHost descendant. Invoke the verified Native
+        // entry point itself instead of the compatibility wrapper.
+        var nativeScript = Path.Combine(root,
+            action == "Restore" ? "Restore-Native.ps1" : "Install-Native.ps1");
+        var native = File.Exists(nativeScript) &&
+            File.Exists(Path.Combine(root, "NativeHost", "Kuro.NativeHost.exe")) &&
+            File.Exists(Path.Combine(root, "Rainmeter", "NativeAdapter.lua"));
+        var target = native ? nativeScript : installer;
         var ps = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows),
             "System32", "WindowsPowerShell", "v1.0", "powershell.exe");
         var p = new ProcessStartInfo
         {
-            FileName = ps,
-            WorkingDirectory = Path.GetDirectoryName(installer)!,
-            UseShellExecute = false,
-            CreateNoWindow = true,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            StandardOutputEncoding = Encoding.UTF8,
-            StandardErrorEncoding = Encoding.UTF8
+            FileName = ps, WorkingDirectory = root,
+            UseShellExecute = false, CreateNoWindow = true,
+            RedirectStandardOutput = true, RedirectStandardError = true,
+            StandardOutputEncoding = Encoding.UTF8, StandardErrorEncoding = Encoding.UTF8
         };
         p.ArgumentList.Add("-NoProfile");
         p.ArgumentList.Add("-STA");
         p.ArgumentList.Add("-ExecutionPolicy");
         p.ArgumentList.Add("RemoteSigned");
         p.ArgumentList.Add("-File");
-        p.ArgumentList.Add(installer);
-        p.ArgumentList.Add("-Action");
-        p.ArgumentList.Add(action);
-        using var process = new Process { StartInfo = p, EnableRaisingEvents = true };
-        process.OutputDataReceived += (_, e) => { if (!string.IsNullOrWhiteSpace(e.Data)) Log("[cài đặt] " + e.Data); };
-        process.ErrorDataReceived += (_, e) => { if (!string.IsNullOrWhiteSpace(e.Data)) Log("[PowerShell] " + e.Data); };
+        p.ArgumentList.Add(target);
+        if (!native)
+        {
+            p.ArgumentList.Add("-Action");
+            p.ArgumentList.Add(action);
+        }
+        else if (action == "Apply")
+        {
+            // Reuse the installed Native skin, avoiding an unnecessary modal
+            // file picker when multiple KURO skins are present.
+            var stateFile = Path.Combine(Path.GetDirectoryName(DataFolder)!, "Native", "install-state.json");
+            try
+            {
+                if (File.Exists(stateFile))
+                {
+                    using var stateDoc = JsonDocument.Parse(File.ReadAllText(stateFile));
+                    var skin = ReadString(stateDoc.RootElement, "skin");
+                    if (Path.IsPathFullyQualified(skin) &&
+                        File.Exists(Path.Combine(skin, "Pure.ini")) &&
+                        File.Exists(Path.Combine(skin, "@Resources", "Profile.lua")))
+                    {
+                        p.ArgumentList.Add("-SkinPath");
+                        p.ArgumentList.Add(skin);
+                    }
+                }
+            }
+            catch (Exception ex) { Log("Không thể đọc vị trí skin đã cài: " + ex.Message); }
+        }
+
+        // Wait ONLY for the direct installer PID. WaitForExitAsync and the
+        // parameterless WaitForExit may additionally await redirected pipe EOF,
+        // which a running descendant can keep open indefinitely.
+        var stdoutDone = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var stderrDone = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var process = new Process { StartInfo = p };
+        process.OutputDataReceived += (_, e) =>
+        {
+            if (e.Data is null) stdoutDone.TrySetResult(true);
+            else if (!string.IsNullOrWhiteSpace(e.Data)) Log("[cài đặt] " + e.Data);
+        };
+        process.ErrorDataReceived += (_, e) =>
+        {
+            if (e.Data is null) stderrDone.TrySetResult(true);
+            else if (!string.IsNullOrWhiteSpace(e.Data)) Log("[PowerShell] " + e.Data);
+        };
         if (!process.Start()) throw new IOException("Không mở được bộ cài PowerShell.");
+        Log("Bộ cài PID " + process.Id + " — " + Path.GetFileName(target));
         process.BeginOutputReadLine();
         process.BeginErrorReadLine();
-        await process.WaitForExitAsync();
-        process.WaitForExit();
-        return process.ExitCode;
+        var timer = Stopwatch.StartNew();
+        long nextNotice = 15000;
+        while (!process.HasExited)
+        {
+            await Task.Delay(250);
+            if (timer.ElapsedMilliseconds >= nextNotice)
+            {
+                Log("Bộ cài vẫn đang chạy (" + (int)timer.Elapsed.TotalSeconds +
+                    " giây). Kiểm tra cửa sổ chọn Pure.ini bằng Alt+Tab nếu cần.");
+                nextNotice += 15000;
+            }
+        }
+        var exitCode = process.ExitCode;
+        // Allow final log lines a bounded opportunity to arrive, but never
+        // allow a background audio host to hold the installer UI open.
+        await Task.WhenAny(Task.WhenAll(stdoutDone.Task, stderrDone.Task), Task.Delay(1000));
+        try { process.CancelOutputRead(); } catch (InvalidOperationException) { }
+        try { process.CancelErrorRead(); } catch (InvalidOperationException) { }
+        Log("Bộ cài đã thoát, mã " + exitCode + ".");
+        return exitCode;
     }
 
     private void PrunePackages()

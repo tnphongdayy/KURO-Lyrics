@@ -60,6 +60,10 @@ public partial class MainWindow : Window
             return;
         }
         FooterText.Text = message.Length > 130 ? message[..127] + "…" : message;
+        if (_installCritical && _busy)
+        {
+            TransferText.Text = message.Length > 115 ? message[..112] + "…" : message;
+        }
     }
 
     private void RefreshInstalled()

@@ -99,6 +99,50 @@ exit [int]$p.ExitCode
         if(!task.Wait(TimeSpan.FromSeconds(30))) throw new Exception("PowerShell child timeout");
         if(task.Result!=0) throw new Exception("PowerShell child exit="+task.Result);
     });
+    Check("Native installer completes while background child stays alive", () =>
+    {
+        var scripts=Path.Combine(folder,"native-background");
+        Directory.CreateDirectory(Path.Combine(scripts,"NativeHost"));
+        Directory.CreateDirectory(Path.Combine(scripts,"Rainmeter"));
+        File.WriteAllText(Path.Combine(scripts,"NativeHost","Kuro.NativeHost.exe"),"test marker");
+        File.WriteAllText(Path.Combine(scripts,"Rainmeter","NativeAdapter.lua"),"-- test marker");
+        var wrapper=Path.Combine(scripts,"Install-Visual.ps1");
+        File.WriteAllText(wrapper,"exit 91",new UTF8Encoding(true));
+        var native=Path.Combine(scripts,"Install-Native.ps1");
+        var pidFile=Path.Combine(scripts,"child.pid");
+        File.WriteAllText(native, @"
+param([string]$SkinPath='')
+$ErrorActionPreference='Stop'
+$child=Start-Process -FilePath (Join-Path $env:SystemRoot 'System32\ping.exe') -ArgumentList @('127.0.0.1','-t') -NoNewWindow -PassThru
+[IO.File]::WriteAllText((Join-Path $PSScriptRoot 'child.pid'), [string]$child.Id)
+Write-Host 'XONG: Native stub launched background host'
+exit 0
+",new UTF8Encoding(true));
+        try
+        {
+            using var core=new UpdateCore();
+            var method=typeof(UpdateCore).GetMethod("RunPowerShellAsync",
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!;
+            var task=(Task<int>)method.Invoke(core,new object[]{wrapper,"Apply"})!;
+            if(!task.Wait(TimeSpan.FromSeconds(20))) throw new Exception("Installer waited for background descendant/pipe EOF.");
+            if(task.Result!=0) throw new Exception("Native direct entrypoint exit="+task.Result);
+            using var child=System.Diagnostics.Process.GetProcessById(int.Parse(File.ReadAllText(pidFile)));
+            if(child.HasExited) throw new Exception("Background host should remain alive");
+        }
+        finally
+        {
+            if(File.Exists(pidFile))
+            {
+                try
+                {
+                    using var child=System.Diagnostics.Process.GetProcessById(int.Parse(File.ReadAllText(pidFile)));
+                    child.Kill();
+                    child.WaitForExit(5000);
+                }
+                catch { }
+            }
+        }
+    });
     Check("Tampered manifest refused", () =>
     {
         var file=Path.Combine(folder,"valid","KURO_Test","payload","file8.txt");

@@ -59,7 +59,7 @@
                          Margin="0,7,0,0" TextWrapping="Wrap"/>
             </StackPanel>
           </Border>
-          <TextBlock Text="UPDATE CENTER 2.0" FontSize="10" Margin="2,16,0,0"
+          <TextBlock Text="UPDATE CENTER 2.0.1" FontSize="10" Margin="2,16,0,0"
                      Foreground="#777182"/>
         </StackPanel>
       </Grid>
