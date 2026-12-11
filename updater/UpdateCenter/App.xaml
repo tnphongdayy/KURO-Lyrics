@@ -3,28 +3,28 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
 >
   <Application.Resources>
-    <SolidColorBrush x:Key="Bg" Color="#0E0F13"/>
-    <SolidColorBrush x:Key="Surface" Color="#17171E"/>
-    <SolidColorBrush x:Key="SubSurface" Color="#22212C"/>
-    <SolidColorBrush x:Key="Accent" Color="#D7C4F2"/>
-    <SolidColorBrush x:Key="Muted" Color="#A19CA9"/>
+    <SolidColorBrush x:Key="Bg" Color="#0F0F0F"/>
+    <SolidColorBrush x:Key="Surface" Color="#181818"/>
+    <SolidColorBrush x:Key="SubSurface" Color="#222222"/>
+    <SolidColorBrush x:Key="Accent" Color="#F0F0F0"/>
+    <SolidColorBrush x:Key="Muted" Color="#9E9E9E"/>
     <Style TargetType="TextBlock">
       <Setter Property="FontFamily" Value="Segoe UI"/>
-      <Setter Property="Foreground" Value="#F7F4FB"/>
+      <Setter Property="Foreground" Value="#F5F5F5"/>
     </Style>
     <Style TargetType="Button" x:Key="AccentButton">
-      <Setter Property="Foreground" Value="#211B2C"/>
+      <Setter Property="Foreground" Value="#1E1E1E"/>
       <Setter Property="FontFamily" Value="Segoe UI"/>
       <Setter Property="FontSize" Value="14"/>
       <Setter Property="FontWeight" Value="SemiBold"/>
       <Setter Property="Cursor" Value="Hand"/>
-      <Setter Property="Background" Value="#D7C4F2"/>
+      <Setter Property="Background" Value="#EEEEEE"/>
       <Setter Property="Padding" Value="22,12"/>
       <Setter Property="Height" Value="48"/>
       <Setter Property="Template">
         <Setter.Value>
           <ControlTemplate TargetType="Button">
-            <Border x:Name="chrome" Background="{TemplateBinding Background}" CornerRadius="13" Padding="{TemplateBinding Padding}">
+            <Border x:Name="chrome" Background="{TemplateBinding Background}" BorderBrush="#404040" BorderThickness="0.7" CornerRadius="13" Padding="{TemplateBinding Padding}">
               <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
             </Border>
             <ControlTemplate.Triggers>
@@ -43,8 +43,8 @@
       </Setter>
     </Style>
     <Style TargetType="Button" x:Key="GhostButton" BasedOn="{StaticResource AccentButton}">
-      <Setter Property="Foreground" Value="#EDE9F3"/>
-      <Setter Property="Background" Value="#292833"/>
+      <Setter Property="Foreground" Value="#EBEBEB"/>
+      <Setter Property="Background" Value="#292929"/>
     </Style>
     <Style TargetType="Button" x:Key="QuietButton" BasedOn="{StaticResource GhostButton}">
       <Setter Property="FontSize" Value="12"/>
@@ -53,20 +53,44 @@
     </Style>
     <Style TargetType="ProgressBar" x:Key="ModernProgress">
       <Setter Property="Height" Value="8"/>
-      <Setter Property="Foreground" Value="#D7C4F2"/>
-      <Setter Property="Background" Value="#282531"/>
-      <Setter Property="Template">
-        <Setter.Value>
-          <ControlTemplate TargetType="ProgressBar">
-            <Grid ClipToBounds="True">
-              <Border Background="{TemplateBinding Background}" CornerRadius="5"/>
-              <Border x:Name="PART_Track" Background="Transparent"/>
-              <Border x:Name="PART_Indicator" HorizontalAlignment="Left"
-                      Background="{TemplateBinding Foreground}" CornerRadius="5"/>
-            </Grid>
-          </ControlTemplate>
-        </Setter.Value>
-      </Setter>
+      <Setter Property="Background" Value="#303030"/>
+      <Setter Property="Template"><Setter.Value>
+        <ControlTemplate TargetType="ProgressBar">
+          <Grid ClipToBounds="True">
+            <Border Background="{TemplateBinding Background}" CornerRadius="4"/>
+            <Border x:Name="PART_Track" Background="Transparent"/>
+            <Border x:Name="PART_Indicator" HorizontalAlignment="Left" CornerRadius="4" ClipToBounds="True">
+              <Border.Background>
+                <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                  <GradientStop Color="#A8A8A8" Offset="0"/>
+                  <GradientStop Color="#F5F5F5" Offset="1"/>
+                </LinearGradientBrush>
+              </Border.Background>
+              <Border x:Name="Shimmer" Opacity="0" IsHitTestVisible="False">
+                <Border.Background>
+                  <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                    <LinearGradientBrush.RelativeTransform><TranslateTransform X="-1"/></LinearGradientBrush.RelativeTransform>
+                    <GradientStop Color="#00FFFFFF" Offset="0"/>
+                    <GradientStop Color="#A0FFFFFF" Offset="0.5"/>
+                    <GradientStop Color="#00FFFFFF" Offset="1"/>
+                  </LinearGradientBrush>
+                </Border.Background>
+              </Border>
+            </Border>
+          </Grid>
+          <ControlTemplate.Triggers>
+            <Trigger Property="Tag" Value="Busy">
+              <Setter TargetName="Shimmer" Property="Opacity" Value="0.75"/>
+              <Trigger.EnterActions><BeginStoryboard Name="Sweep"><Storyboard>
+                <DoubleAnimation Storyboard.TargetName="Shimmer"
+                  Storyboard.TargetProperty="(Border.Background).(Brush.RelativeTransform).(TranslateTransform.X)"
+                  From="-1" To="1" Duration="0:0:2.3" RepeatBehavior="Forever"/>
+              </Storyboard></BeginStoryboard></Trigger.EnterActions>
+              <Trigger.ExitActions><RemoveStoryboard BeginStoryboardName="Sweep"/></Trigger.ExitActions>
+            </Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value></Setter>
     </Style>
   </Application.Resources>
 </Application>

@@ -1,6 +1,6 @@
-# KURO Update Center 2.0
+# KURO Update Center 2.1.0 — Monochrome Blossom
 
-Ứng dụng cập nhật KURO dành cho Windows 10/11 (x64). **Một file `KURO_UpdateCenter.exe` cố định** thay thế Updater CMD cũ. UI WPF tối giản, màu tím nhạt; không cần cài .NET Runtime riêng.
+Ứng dụng cập nhật KURO dành cho Windows 10/11 (x64). **Một file `KURO_UpdateCenter.exe` cố định** thay thế Updater CMD cũ. UI WPF tối giản đen–trắng, logo KURO chữ 黒 và cánh hoa đào; không cần cài .NET Runtime riêng.
 
 ## Cách sử dụng
 
@@ -43,3 +43,9 @@ dotnet publish updater/UpdateCenter/KURO.UpdateCenter.csproj -c Release -r win-x
 Phát hành: upload asset duy nhất `KURO_UpdateCenter.exe` **cùng với** ZIP KURO trong GitHub Release. Updater 1.x vẫn lọc `KURO_*.zip`, không bị ảnh hưởng bởi asset EXE.
 
 **Chưa kiểm thử đầy đủ tương tác trên laptop người dùng:** cần xác nhận lần mở đầu, shortcut, tải/cài Native, và hoàn tác. Các bài kiểm thử tự động không thay thế kiểm thử đó.
+
+## Giao diện 2.1.0 — Monochrome Blossom
+
+- Logo được dựng vector theo biểu tượng chủ dự án cung cấp; icon Windows đồng bộ.
+- 22 cánh hoa đào vector, khoảng 29 FPS, không giải mã GIF/video; tạm dừng khi cửa sổ thu nhỏ hoặc ẩn. Tắt chuyển động qua **Hoa đào chuyển động**; tôn trọng thiết lập giảm chuyển động Windows.
+- Thanh tiến độ chuyển động theo số liệu thật, có ánh sáng lướt khi hoạt động. Giữ nguyên bản vá 93% của Update Center 2.0.1 và không thay ZIP KURO Native.

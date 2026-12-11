@@ -16,6 +16,23 @@ public partial class App : Application
             {
                 using var core = new UpdateCore();
                 if (string.IsNullOrWhiteSpace(core.State.Repo)) throw new InvalidOperationException("Missing repository.");
+                var window = new MainWindow();
+                window.Measure(new Size(980, 710));
+                window.Arrange(new Rect(0, 0, 980, 710));
+                window.UpdateLayout();
+                if (window.FindName("Petals") is not PetalField petals ||
+                    window.FindName("MotionToggle") is not System.Windows.Controls.CheckBox ||
+                    window.FindName("LogoRings") is not System.Windows.Shapes.Path ||
+                    window.FindName("DownloadProgressBar") is not System.Windows.Controls.ProgressBar progress)
+                    throw new InvalidOperationException("Monochrome visual tree missing required controls.");
+                if (petals.IsHitTestVisible) throw new InvalidOperationException("Decorative petals must not intercept controls.");
+                progress.ApplyTemplate();
+                progress.Tag = "Busy";
+                progress.Value = 60;
+                progress.UpdateLayout();
+                progress.Tag = null;
+                petals.SetMotion(false);
+                window.Close();
                 Shutdown(0);
             }
             catch { Shutdown(1); }

@@ -5,6 +5,8 @@ using System.IO;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Interop;
+using System.Windows.Media.Animation;
+using System.Windows.Controls.Primitives;
 
 namespace Kuro.UpdateCenter;
 
@@ -23,6 +25,10 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        MotionToggle.IsChecked = ReadMotionPreference() && SystemParameters.ClientAreaAnimation;
+        Loaded += (_, _) => { ApplyMotion(); RevealWindow(); };
+        StateChanged += (_, _) => ApplyMotion();
+        IsVisibleChanged += (_, _) => ApplyMotion();
         _core.Logged += OnLog;
         SourceInitialized += (_, _) =>
         {
@@ -37,6 +43,67 @@ public partial class MainWindow : Window
         RefreshInstalled();
         Loaded += async (_, _) => await CheckAsync(auto: true);
         Closing += OnClosing;
+    }
+
+    private bool MotionAllowed => MotionToggle.IsChecked == true &&
+        SystemParameters.ClientAreaAnimation && IsVisible && WindowState != WindowState.Minimized;
+    private static string MotionPreferencePath => Path.Combine(UpdateCore.AppFolder, "motion.txt");
+
+    private static bool ReadMotionPreference()
+    {
+        try { return !File.Exists(MotionPreferencePath) || File.ReadAllText(MotionPreferencePath).Trim() != "0"; }
+        catch { return true; }
+    }
+
+    private void MotionToggle_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            Directory.CreateDirectory(UpdateCore.AppFolder);
+            File.WriteAllText(MotionPreferencePath, MotionToggle.IsChecked == true ? "1" : "0");
+        }
+        catch { }
+        ApplyMotion();
+    }
+
+    private void ApplyMotion()
+    {
+        if (Petals is null || LogoRings is null || MotionToggle is null) return;
+        var active = MotionAllowed;
+        Petals.SetMotion(active);
+        DownloadProgressBar.Tag = active && _busy ? "Busy" : null;
+        LogoRings.BeginAnimation(OpacityProperty, null);
+        LogoRings.Opacity = 1;
+        if (active)
+            LogoRings.BeginAnimation(OpacityProperty, new DoubleAnimation(0.74, 1.0,
+                new Duration(TimeSpan.FromSeconds(2.8)))
+            { AutoReverse = true, RepeatBehavior = RepeatBehavior.Forever,
+                EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut } });
+        if (!active)
+            DownloadProgressBar.BeginAnimation(RangeBase.ValueProperty, null);
+    }
+
+    private void RevealWindow()
+    {
+        if (!MotionAllowed || Content is not FrameworkElement root) return;
+        root.BeginAnimation(OpacityProperty, new DoubleAnimation(0.0, 1.0,
+            new Duration(TimeSpan.FromMilliseconds(330)))
+        { FillBehavior = FillBehavior.Stop,
+          EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } });
+    }
+
+    private void SetProgress(double value)
+    {
+        var target = Math.Clamp(value, 0, 100);
+        var current = DownloadProgressBar.Value;
+        DownloadProgressBar.BeginAnimation(RangeBase.ValueProperty, null);
+        DownloadProgressBar.Value = target;
+        if (MotionAllowed && target >= current && target - current > 0.01)
+            DownloadProgressBar.BeginAnimation(RangeBase.ValueProperty,
+                new DoubleAnimation(current, target, new Duration(TimeSpan.FromMilliseconds(220)))
+                { FillBehavior = FillBehavior.Stop,
+                  EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } },
+                HandoffBehavior.SnapshotAndReplace);
     }
 
     private void OnClosing(object? sender, CancelEventArgs e)
@@ -94,6 +161,7 @@ public partial class MainWindow : Window
     {
         if (_busy) return;
         _busy = true;
+        ApplyMotion();
         _installCritical = false;
         _cancellation = new CancellationTokenSource();
         CheckButton.IsEnabled = false;
@@ -124,6 +192,7 @@ public partial class MainWindow : Window
         {
             _installCritical = false;
             _busy = false;
+            ApplyMotion();
             _cancellation?.Dispose();
             _cancellation = null;
             CheckButton.IsEnabled = true;
@@ -138,7 +207,7 @@ public partial class MainWindow : Window
     {
         return new Progress<TransferProgress>(p =>
         {
-            DownloadProgressBar.Value = Math.Clamp(p.Percent, 0, 100);
+            SetProgress(p.Percent);
             PercentText.Text = Math.Round(Math.Clamp(p.Percent, 0, 100)).ToString("0") + "%";
             StatusText.Text = p.Message;
             TransferText.Text = p.Detail;
@@ -166,14 +235,14 @@ public partial class MainWindow : Window
             {
                 StatusText.Text = "Đã cài phiên bản mới nhất.";
                 TransferText.Text = release.Tag;
-                DownloadProgressBar.Value = 100;
+                SetProgress(100);
                 PercentText.Text = "100%";
             }
             else
             {
                 StatusText.Text = "Đã tìm thấy bản " + release.Tag;
                 TransferText.Text = "Có thể tải và cập nhật ngay trong ứng dụng.";
-                DownloadProgressBar.Value = 0;
+                SetProgress(0);
                 PercentText.Text = "0%";
             }
             _core.Log("Release mới nhất: " + release.Tag);
