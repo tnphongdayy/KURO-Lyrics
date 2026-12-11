@@ -4,6 +4,7 @@
 param([string]$SkinPath = '')
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version 2.0
+. (Join-Path $PSScriptRoot 'NativeRegistry.ps1')
 $source = $PSScriptRoot
 $sourceHost = Join-Path $source 'NativeHost\Kuro.NativeHost.exe'
 $sourceRainmeter = Join-Path $source 'Rainmeter'
@@ -80,7 +81,7 @@ try {
         Copy-Item -LiteralPath $target -Destination $dest -Force
     }
     $key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
-    $oldRun = (Get-ItemProperty -LiteralPath $key -Name 'KURO-Native' -ErrorAction SilentlyContinue).'KURO-Native'
+    $oldRun = Get-KuroAutorunValue -KeyPath $key -ValueName 'KURO-Native'
     $manifest = @{ skin=$skin; backup=$backup; oldRun=$oldRun; version='4.0.0-beta' } | ConvertTo-Json -Depth 4
     [IO.File]::WriteAllText((Join-Path $install 'install-state.json'), $manifest, (New-Object Text.UTF8Encoding($true)))
     $running = @(Get-CimInstance Win32_Process -Filter "Name = 'Kuro.NativeHost.exe'" -ErrorAction SilentlyContinue | Where-Object {
