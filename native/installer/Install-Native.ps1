@@ -11,7 +11,7 @@ $sourceRainmeter = Join-Path $source 'Rainmeter'
 $data = Join-Path $env:LOCALAPPDATA 'KURO-Lyrics'
 $install = Join-Path $data 'Native'
 $backupRoot = Join-Path $data 'NativeBackups'
-$files = @('Pure.ini','Player\Player.ini','@Resources\Engine.lua','@Resources\Player.lua','@Resources\Studio.lua','@Resources\StudioMeasures.inc','@Resources\NativeAdapter.lua')
+$files = @('Pure.ini','Player\Player.ini','@Resources\Engine.lua','@Resources\Player.lua','@Resources\Studio.lua','@Resources\StudioMeasures.inc','@Resources\NativeAdapter.lua','Settings\Menu.ini')
 
 function Find-Skin {
     param([string]$Provided)
@@ -56,13 +56,33 @@ function Set-MediaProvider {
     [IO.File]::WriteAllText($Path, $data, [Text.Encoding]::Unicode)
 }
 
+
+function Set-LyricsMenuLabel {
+    param([string]$MenuPath)
+    if (!(Test-Path -LiteralPath $MenuPath)) { return }
+    $bytes = [IO.File]::ReadAllBytes($MenuPath)
+    if ($bytes.Length -lt 2 -or $bytes[0] -ne 255 -or $bytes[1] -ne 254) { return }
+    $text = [IO.File]::ReadAllText($MenuPath,[Text.Encoding]::Unicode)
+    if (!$text.Contains('[TabMotion]')) { return }
+    $next = $text.Replace('Text=Chuyển động','Text=Lời nhạc')
+    $next = $next.Replace('UIPageMotionTitle=Chuyển động','UIPageMotionTitle=Lời nhạc')
+    $next = $next.Replace('UIPageMotionSubtitle=Nhịp cuộn, kích thước và khoảng cách giữa các câu.',
+                          'UIPageMotionSubtitle=Chỉnh riêng chữ, khung, chuyển động và khoảng cách lyrics.')
+    if ($next -ne $text) {
+        [IO.File]::WriteAllText($MenuPath,$next,[Text.Encoding]::Unicode)
+    }
+}
+
 try {
     if (!(Test-Path -LiteralPath $sourceHost)) { throw 'Thieu NativeHost\\Kuro.NativeHost.exe. Tai goi build Windows, khong phai source ZIP.' }
     foreach ($f in @('Engine.lua','Player.lua','Studio.lua','StudioMeasures.inc','NativeAdapter.lua')) {
         if (!(Test-Path -LiteralPath (Join-Path $sourceRainmeter $f))) { throw ('Missing Rainmeter module ' + $f) }
     }
-    if (Test-Path -LiteralPath (Join-Path $install 'install-state.json')) {
-        throw 'KURO Native beta da cai. Dung RESTORE_NATIVE.cmd truoc khi cai lai.'
+    $statePath = Join-Path $install 'install-state.json'
+    $alreadyInstalled = Test-Path -LiteralPath $statePath
+    $existing = $null
+    if ($alreadyInstalled) {
+        $existing = ConvertFrom-Json ([IO.File]::ReadAllText($statePath,[Text.Encoding]::UTF8))
     }
     $skin = Find-Skin $SkinPath
     $skin = [IO.Path]::GetFullPath($skin)
@@ -71,19 +91,38 @@ try {
         !(Test-Path -LiteralPath (Join-Path $resources 'Profile.lua'))) { throw 'Khong tim thay skin KURO Studio hop le.' }
     [void][IO.Directory]::CreateDirectory($backupRoot)
     [void][IO.Directory]::CreateDirectory($install)
-    $backup = Join-Path $backupRoot ([DateTime]::UtcNow.ToString('yyyyMMdd_HHmmss_fff'))
-    [void][IO.Directory]::CreateDirectory($backup)
-    foreach ($relative in $files) {
-        $target = Join-Path $skin $relative
-        if (!(Test-Path -LiteralPath $target)) { continue }
-        $dest = Join-Path $backup $relative
-        [void][IO.Directory]::CreateDirectory((Split-Path $dest -Parent))
-        Copy-Item -LiteralPath $target -Destination $dest -Force
+    if ($alreadyInstalled) {
+        if ([IO.Path]::GetFullPath([string]$existing.skin).TrimEnd('\') -ine $skin.TrimEnd('\')) {
+            throw 'Skin dang chon khac skin duoc Native cai truoc do. Chon dung Pure.ini.'
+        }
+        $backup = [string]$existing.backup
+        if (!(Test-Path -LiteralPath $backup)) { throw 'Khong tim thay backup ban dau. Dung Restore de kiem tra.' }
+        # Preserve the original settings menu for full rollback. Older betas did
+        # not back up this file, so include it only on first in-place upgrade.
+        $menuRel = 'Settings\Menu.ini'
+        $menuDest = Join-Path $backup $menuRel
+        $menuSource = Join-Path $skin $menuRel
+        if (!(Test-Path -LiteralPath $menuDest) -and (Test-Path -LiteralPath $menuSource)) {
+            [void][IO.Directory]::CreateDirectory((Split-Path $menuDest -Parent))
+            Copy-Item -LiteralPath $menuSource -Destination $menuDest -Force
+        }
+    } else {
+        $backup = Join-Path $backupRoot ([DateTime]::UtcNow.ToString('yyyyMMdd_HHmmss_fff'))
+        [void][IO.Directory]::CreateDirectory($backup)
+        foreach ($relative in $files) {
+            $target = Join-Path $skin $relative
+            if (!(Test-Path -LiteralPath $target)) { continue }
+            $dest = Join-Path $backup $relative
+            [void][IO.Directory]::CreateDirectory((Split-Path $dest -Parent))
+            Copy-Item -LiteralPath $target -Destination $dest -Force
+        }
     }
     $key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
     $oldRun = Get-KuroAutorunValue -KeyPath $key -ValueName 'KURO-Native'
-    $manifest = @{ skin=$skin; backup=$backup; oldRun=$oldRun; version='4.0.0-beta' } | ConvertTo-Json -Depth 4
-    [IO.File]::WriteAllText((Join-Path $install 'install-state.json'), $manifest, (New-Object Text.UTF8Encoding($true)))
+    if (!$alreadyInstalled) {
+        $manifest = @{ skin=$skin; backup=$backup; oldRun=$oldRun; version='4.0.0-beta' } | ConvertTo-Json -Depth 4
+        [IO.File]::WriteAllText($statePath, $manifest, (New-Object Text.UTF8Encoding($true)))
+    }
     $running = @(Get-CimInstance Win32_Process -Filter "Name = 'Kuro.NativeHost.exe'" -ErrorAction SilentlyContinue | Where-Object {
         $_.ExecutablePath -and $_.ExecutablePath.StartsWith($install,[StringComparison]::OrdinalIgnoreCase)
     })
@@ -94,10 +133,11 @@ try {
     }
     Set-MediaProvider (Join-Path $skin 'Pure.ini')
     Set-MediaProvider (Join-Path $skin 'Player\Player.ini')
+    Set-LyricsMenuLabel (Join-Path $skin 'Settings\Menu.ini')
     $exe = Join-Path $install 'Kuro.NativeHost.exe'
     Set-ItemProperty -LiteralPath $key -Name 'KURO-Native' -Value ('"' + $exe + '"')
     Start-Process -FilePath $exe -WorkingDirectory $install -WindowStyle Hidden
-    Write-Host ('XONG: KURO Native v4 beta. Skin: ' + $skin) -ForegroundColor Green
+    Write-Host (('XONG: KURO Native v4 beta ' + $(if ($alreadyInstalled) {'upgrade'} else {'installed'}) + '. Skin: ') + $skin) -ForegroundColor Green
     Write-Host 'Mo Spotify goc va Rainmeter, sau do Refresh Pure.ini va Player.ini.'
     Write-Host 'Khong can Spicetify. Neu loi, dung RESTORE_NATIVE.cmd de quay ve ban cu.'
 } catch {
