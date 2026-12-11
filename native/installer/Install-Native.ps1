@@ -1,4 +1,4 @@
-#requires -Version 5.1
+﻿#requires -Version 5.1
 # KURO Native v4 beta - non-admin, reversible installation.
 [CmdletBinding()]
 param([string]$SkinPath = '')
