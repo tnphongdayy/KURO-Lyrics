@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../host/LyricsClient.cs" Link="LyricsClient.cs" />
+    <Compile Include="../host/SnapshotStore.cs" Link="SnapshotStore.cs" />
+    <Compile Include="../host/Models.cs" Link="Models.cs" />
+    <Compile Include="SearchMatcherTests.cs" />
+  </ItemGroup>
+</Project>
