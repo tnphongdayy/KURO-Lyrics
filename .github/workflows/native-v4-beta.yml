@@ -20,6 +20,9 @@ jobs:
         run: dotnet publish native/host/Kuro.NativeHost.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o native/dist/NativeHost
       - name: Check patch wiring and security
         run: python native/tests/test_wiring.py
+      - name: Check PowerShell 5.1 missing-autostart regression
+        shell: powershell
+        run: .\native\tests\test_registry.ps1
       - name: Assemble ZIP
         shell: pwsh
         run: |
