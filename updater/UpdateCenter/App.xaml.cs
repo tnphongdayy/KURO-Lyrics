@@ -31,7 +31,9 @@ public partial class App : Application
             MessageBox.Show("KURO Update Center đang mở.", "KURO Update Center",
                 MessageBoxButton.OK, MessageBoxImage.Information);
             Shutdown();
+            return;
         }
+        new MainWindow().Show();
     }
 
     protected override void OnExit(ExitEventArgs e)
