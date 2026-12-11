@@ -54,6 +54,19 @@ class NativeWiring(unittest.TestCase):
         self.assertIn('NativeHost',install)
         self.assertIn('oldRun',restore)
         self.assertNotIn('Start-Process powershell -Verb RunAs',install)
+    def test_native_lyrics_retry_and_independent_width(self):
+        adapter=(ROOT/'rainmeter/NativeAdapter.lua').read_text(encoding='utf-8')
+        self.assertIn('function self:RefreshLyrics()',adapter)
+        host=(ROOT/'host/Program.cs').read_text(encoding='utf-8')
+        self.assertIn('case "RefreshLyrics"',host)
+        engine=(ROOT/'rainmeter/Engine.lua').read_bytes().decode('utf-16')
+        self.assertIn('nativeAdapter:RefreshLyrics()',engine)
+        self.assertNotIn('detachedWidth=math.min(detachedWidth,',engine)
+        installer=(ROOT/'installer/Install-Native.ps1').read_bytes()
+        self.assertTrue(installer.startswith(b'\xef\xbb\xbf'),'PowerShell 5.1 needs UTF-8 BOM for Vietnamese menu labels')
+        self.assertIn('Set-LyricsMenuLabel',installer.decode('utf-8-sig'))
+        self.assertIn('alreadyInstalled',installer.decode('utf-8-sig'))
+
     def test_no_runtime_secrets_in_repo(self):
         for path in (ROOT/'host').rglob('*'):
             if path.is_file():
