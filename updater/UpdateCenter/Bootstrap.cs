@@ -31,8 +31,10 @@ public static class Bootstrap
             var copy = true;
             if (File.Exists(InstalledExe))
             {
-                var oldHash = SHA256.HashData(File.ReadAllBytes(InstalledExe));
-                var newHash = SHA256.HashData(File.ReadAllBytes(running));
+                using var currentFile = File.OpenRead(InstalledExe);
+                using var incomingFile = File.OpenRead(running);
+                var oldHash = SHA256.HashData(currentFile);
+                var newHash = SHA256.HashData(incomingFile);
                 copy = !oldHash.SequenceEqual(newHash);
             }
             if (copy) File.Copy(running, InstalledExe, true);
