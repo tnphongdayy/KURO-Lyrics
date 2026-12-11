@@ -25,6 +25,7 @@ jobs:
         run: |
           New-Item native/dist/Rainmeter -ItemType Directory -Force | Out-Null
           Copy-Item native/rainmeter/*.lua native/dist/Rainmeter/
+          Copy-Item native/rainmeter/StudioMeasures.inc native/dist/Rainmeter/
           Copy-Item native/installer/*.ps1,native/installer/*.cmd native/dist/
           Copy-Item native/README.md native/dist/
           Compress-Archive -Path native/dist/* -DestinationPath KURO_Native_v4_Beta.zip -Force
