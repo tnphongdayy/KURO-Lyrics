@@ -23,6 +23,8 @@ jobs:
       - name: Check PowerShell 5.1 missing-autostart regression
         shell: powershell
         run: .\native\tests\test_registry.ps1
+      - name: Test LRCLIB candidate matching
+        run: dotnet run --project native/tests/NativeSearchTests.csproj -c Release
       - name: Assemble ZIP
         shell: pwsh
         run: |
