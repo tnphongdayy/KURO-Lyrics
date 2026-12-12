@@ -1,0 +1,1 @@
+Authorized by project owner: publish KURO Native v4.0.0-beta.1 as an updater-compatible GitHub Release. Build and verification are required before publication. Date 2026-12-11.

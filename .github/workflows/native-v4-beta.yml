@@ -1,0 +1,45 @@
+name: KURO Native v4 beta (Windows build)
+on:
+  push:
+    branches: [feature/kuro-native-v4]
+    paths:
+      - 'native/**'
+      - '.github/workflows/native-v4-beta.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Build self-contained native host
+        run: dotnet publish native/host/Kuro.NativeHost.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o native/dist/NativeHost
+      - name: Check patch wiring and security
+        run: python native/tests/test_wiring.py
+      - name: Check PowerShell 5.1 missing-autostart regression
+        shell: powershell
+        run: .\native\tests\test_registry.ps1
+      - name: Check executable lock recovery on Windows PowerShell 5.1
+        shell: powershell
+        run: .\native\tests\test_process_lock.ps1
+      - name: Test LRCLIB candidate matching
+        run: dotnet run --project native/tests/NativeSearchTests.csproj -c Release
+      - name: Assemble ZIP
+        shell: pwsh
+        run: |
+          New-Item native/dist/Rainmeter -ItemType Directory -Force | Out-Null
+          Copy-Item native/rainmeter/*.lua native/dist/Rainmeter/
+          Copy-Item native/rainmeter/StudioMeasures.inc native/dist/Rainmeter/
+          Copy-Item native/installer/*.ps1,native/installer/*.cmd native/dist/
+          Copy-Item native/README.md native/dist/
+          Compress-Archive -Path native/dist/* -DestinationPath KURO_Native_v4_Beta.zip -Force
+          Get-FileHash KURO_Native_v4_Beta.zip -Algorithm SHA256 | Format-List
+      - uses: actions/upload-artifact@v4
+        with:
+          name: KURO_Native_v4_Beta_Windows
+          path: KURO_Native_v4_Beta.zip
+          retention-days: 30
